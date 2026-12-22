@@ -1,0 +1,10 @@
+{
+  "id": "evt:apof_demo/evt_005",
+  "ts": "2026-12-22T10:05:00+08:00",
+  "project_id": "proj:apof_demo",
+  "op": "asset_promote",
+  "target": "kb:cryoem.mask180_crosstalk@v1",
+  "by": "user:pi_demo",
+  "via_trace": "trace:apof_demo/trace_01",
+  "detail": "经 6 项脱敏清单核验与 PI 终审，将重影排错经验发布至 L2-P 跨组视图，并晋升清洗颗粒快照 snap_v2"
+}

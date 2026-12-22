@@ -1,0 +1,10 @@
+{
+  "id": "evt:apof_demo/evt_002",
+  "ts": "2026-12-21T10:00:00+08:00",
+  "project_id": "proj:apof_demo",
+  "op": "node_remove",
+  "target": "node:apof_demo/node_06_del",
+  "by": "user:researcher_a",
+  "via_trace": null,
+  "detail": "额外低通滤波试验无增益，软删标为 node_state=removed，保留历史记录"
+}

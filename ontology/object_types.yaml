@@ -1,0 +1,138 @@
+# Standardized 15 ObjectTypes (9 Static + 6 Dynamic) for ontology-md-spec v1.0.0
+schema_version: "1.0.0"
+
+object_types:
+  # ==================== A. Static Resource Domain (9) ====================
+  - id: "Team"
+    domain: "static"
+    id_prefix: "team:"
+    implements: ["GovernedAsset"]
+    description: "跨项目长期稳定的团队或课题组实体。"
+    key_properties: ["name", "description", "default_access", "shared_storage_policy"]
+
+  - id: "User"
+    domain: "static"
+    id_prefix: "user:"
+    implements: ["Actor", "GovernedAsset"]
+    description: "人类成员实体，承载执行归属与高风险审批权。"
+    key_properties: ["name", "role", "approve_scopes"]
+
+  - id: "Agent"
+    domain: "static"
+    id_prefix: "agent:"
+    versioned: true
+    implements: ["Actor", "GovernedAsset"]
+    description: "由一组 MD（AGENT.md 等）定义与组装的智能体实体，按版本号区分演进。"
+    key_properties: ["name", "role_type", "domain", "allowed_tools", "allowed_actions", "approval_required_actions"]
+
+  - id: "Dataset"
+    domain: "static"
+    id_prefix: "data:"
+    implements: ["GovernedAsset"]
+    description: "静态数据集主档案，承载三层模型中的元数据与跨领域特征。"
+    key_properties: ["name", "domain", "contract", "numeric_features", "keywords", "citation", "access"]
+
+  - id: "DatasetSnapshot"
+    domain: "static"
+    id_prefix: "data:"
+    id_pattern: "^data:[^#]+#[^#]+$"
+    implements: ["Artifact", "GovernedAsset"]
+    description: "拆自 data.md 的具体数据版本快照或实体样品批次，是静态侧最小可消费单元。"
+    key_properties: ["storage_or_protocol", "uri", "format", "hash_mode", "hash", "tier"]
+
+  - id: "Tool"
+    domain: "static"
+    id_prefix: "tool:"
+    versioned: true
+    implements: ["GovernedAsset"]
+    description: "工具、脚本、算法或模型实体，内聚输入输出契约、失效边界与部署要求。"
+    key_properties: ["name", "domain", "inputs", "outputs", "params", "error_domain", "deployment"]
+
+  - id: "FlowRule"
+    domain: "static"
+    id_prefix: "flow:"
+    versioned: true
+    implements: ["GovernedAsset"]
+    description: "局部上下游可连接性契约与跨步守卫规则，不写死全流程图。"
+    key_properties: ["upstream_contract", "downstream_tool_ref", "relation_level", "guards"]
+
+  - id: "Rubric"
+    domain: "static"
+    id_prefix: "rubric:"
+    versioned: true
+    implements: ["GovernedAsset"]
+    description: "探索期内严格只读（readonly: true）的三轨评判标准。"
+    key_properties: ["readonly", "target_capability", "auto_checks", "human_review_items", "llm_audit_prompts"]
+    invariants:
+      - "spec.readonly == true"
+
+  - id: "Knowledge"
+    domain: "static"
+    id_prefix: "kb:"
+    versioned: true
+    implements: ["GovernedAsset"]
+    description: "沉淀的正向经验规则（rule）与异常排错指南（diagnostic）。"
+    key_properties: ["kb_type", "domain", "applies_when", "symptoms", "confidence", "sanitized"]
+
+  # ==================== B. Dynamic Dual-Layer Exploration Domain (6) ====================
+  - id: "Project"
+    domain: "dynamic_anchor"
+    id_prefix: "proj:"
+    implements: ["Evidence", "GovernedAsset"]
+    description: "立项定型的项目边界锚点，向上承接团队目标，向下统领双层探索过程。"
+    key_properties: ["name", "domain", "pi", "lead", "access", "dmp"]
+
+  - id: "ExplorationNode"
+    domain: "dynamic_outer"
+    id_prefix: "node:"
+    implements: ["Evidence", "GovernedAsset"]
+    description: "外层逻辑探索节点，承载节点增/删/插/换/拆/改连线演化及主选运行指针 active_run。"
+    key_properties: ["project_id", "node_kind", "node_state", "active_run"]
+    enums:
+      node_kind: ["compute", "experiment", "design", "literature", "decision_gate", "custom"]
+      node_state: ["active", "superseded", "removed"]
+
+  - id: "ExecutionRun"
+    domain: "dynamic_inner"
+    id_prefix: "run:"
+    implements: ["Artifact", "Evidence", "GovernedAsset"]
+    description: "内层不可变单次运行/试跑快照，承载精确无环血缘 based_on、同节点调参 retry_of 与客观结果。"
+    key_properties: ["project_id", "node_id", "outcome", "tool_ref", "params", "metrics", "cost", "tier"]
+    enums:
+      outcome: ["candidate", "adopted", "rejected", "removed"]
+
+  - id: "Decision"
+    domain: "dynamic_inner"
+    id_prefix: "choice:"
+    implements: ["Evidence", "GovernedAsset"]
+    description: "按需创建的横向对比与拍板决策节点，驱动 Run 状态定性与外层 Node.active_run 切换。"
+    key_properties: ["project_id", "target_node_id", "rubric_ref", "candidates", "adopted", "rejected"]
+
+  - id: "AgentTrace"
+    domain: "dynamic_inner"
+    id_prefix: "trace:"
+    implements: ["Evidence", "GovernedAsset"]
+    description: "精炼智能体交互轨迹（外置原始 .jsonl 行号锚点），三向粘合主体、静态依赖与动态产物。"
+    key_properties: ["project_id", "raw_log_uri", "cost", "consults", "invokes", "produces"]
+
+  - id: "EvolutionEvent"
+    domain: "dynamic_audit"
+    id_prefix: "evt:"
+    implements: ["GovernedAsset"]
+    description: "不可变图拓扑演化与运行治理事件，适配对象存储微事件分片，支持历史回放。"
+    key_properties: ["ts", "project_id", "op", "target", "by", "via_trace", "detail"]
+    enums:
+      op:
+        - "node_add"
+        - "node_insert"
+        - "node_remove"
+        - "node_replace"
+        - "node_split"
+        - "node_merge"
+        - "edge_rewire"
+        - "run_add"
+        - "run_adopt"
+        - "choice_record"
+        - "handoff"
+        - "file_purge"
+        - "asset_promote"

@@ -1,0 +1,42 @@
+# Cross-Domain Abstract Interfaces for ontology-md-spec v1.0.0
+schema_version: "1.0.0"
+
+interfaces:
+  - id: "interface:Artifact"
+    name: "可消费产物接口 (Consumable Artifact)"
+    description: "统一静态数据快照与动态运行产出，消除起点连静态、过程连动态、混合多父合并的输入类型断层。"
+    implemented_by:
+      - "DatasetSnapshot"
+      - "ExecutionRun"
+    required_properties:
+      - { name: "artifact_id", type: "string", description: "全局唯一产物主键（data:<id>#<snap> 或 run:<proj>/<rid>）" }
+      - { name: "contract", type: "string", description: "接口数据契约标识（如 cryoem.particle_stack@v1）" }
+      - { name: "storage_uri", type: "string", description: "外部物理存储地址或实物试样库位号" }
+      - { name: "tier", type: "enum[hot,cold,purged]", description: "存储生命周期状态；tier==purged 时禁止作为新运行输入" }
+
+  - id: "interface:Actor"
+    name: "执行与审批主体接口 (Actor)"
+    description: "统一人类成员与带版本号的智能体，明确执行职责（executed_by）与人类审批职责（approved_by）。"
+    implemented_by:
+      - "User"
+      - "Agent"
+    required_properties:
+      - { name: "actor_id", type: "string", description: "主体唯一主键（user:<id> 或 agent:<id>@<ver>）" }
+      - { name: "actor_type", type: "enum[human,agent]", description: "区分人类与智能体，支撑 AI 贡献披露与审计" }
+      - { name: "role", type: "string", description: "角色或职能定位" }
+      - { name: "approve_scopes", type: "list[string]", description: "允许审批的高风险动作范围（仅人类角色具备终审权）" }
+
+  - id: "interface:Evidence"
+    name: "可溯源过程证据接口 (Evidence)"
+    description: "统一项目、探索节点、正反例运行、决策与智能体轨迹，支撑成果与经验带完整血缘回流静态库。"
+    implemented_by:
+      - "Project"
+      - "ExplorationNode"
+      - "ExecutionRun"
+      - "Decision"
+      - "AgentTrace"
+    required_properties:
+      - { name: "evidence_id", type: "string", description: "证据节点全局主键" }
+      - { name: "project_id", type: "string", description: "所属项目主键（proj:<id>）" }
+      - { name: "access", type: "enum[L0,L1-0,L1-P,L1-V,L2-0,L2-P,L2-V]", description: "权限分级，决定对外是否需脱敏降级" }
+      - { name: "summary", type: "string", description: "简明语义摘要（来自 meta.description）" }

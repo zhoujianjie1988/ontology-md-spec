@@ -1,0 +1,27 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local private drafts & large raw payloads (never commit L0 or binary raw data)
+private-l0/
+traces-raw/
+*.eer
+*.mrc
+*.mrcs
+*.tif
+*.tiff
+*.h5
+*.hdf5
+*.parquet
+*.tar.gz
+*.zip

@@ -1,0 +1,123 @@
+# MD <-> Ontology Mapping Contract & Field-Level Ownership Matrix (v1.0.0)
+schema_version: "1.0.0"
+
+sync_gates:
+  - rule: "L0_BLOCK"
+    condition: "meta.access == 'L0'"
+    action: "skip_public_ontology_sync"
+    description: "个人草稿留存私有区，默认不进入公共本体图谱。"
+  - rule: "L2P_SANITIZE_GATE"
+    condition: "meta.access in ['L2-P', 'L2-V']"
+    action: "require_sanitized_true_and_mask_private_uri"
+    description: "跨组共享视图强制校验 sanitized==true，L2-P 自动隐藏私有 ref.uri。"
+  - rule: "ECHO_LOOP_GUARD"
+    condition: "object_header['x-sync-origin'] == 'ontology-action'"
+    action: "skip_reverse_reingest"
+    description: "本体受控回写 MD 时附带来源标记与乐观锁 If-Match，防止双向循环同步。"
+
+field_ownership:
+  md_to_ontology_readonly_in_graph:
+    - "meta.id"
+    - "meta.name"
+    - "meta.description"
+    - "meta.created_at"
+    - "meta.supersedes"
+    - "meta.derived_from"
+    - "features.*"
+    - "spec.params"
+    - "spec.metrics"
+    - "spec.error_domain"
+    - "ref.uri"
+    - "ref.hash"
+    - "markdown_body"
+  ontology_action_controlled_writeback_to_md:
+    - "explore.node_state"
+    - "explore.active_run"
+    - "explore.outcome"
+    - "meta.access"
+    - "meta.sanitized"
+    - "ref.tier"
+    - "meta.trace.approved_by"
+    - "markdown_body_append_section: '## 事后批注'"
+
+file_mappings:
+  - md_pattern: "team_members.md"
+    cardinality: "1:N"
+    targets: ["Team", "User"]
+    edges: ["has_member"]
+    body_attachment: "Team"
+
+  - md_pattern: "AGENT*.md"
+    cardinality: "1:1"
+    targets: ["Agent"]
+    edges: ["supersedes"]
+    body_attachment: "Agent"
+
+  - md_pattern: "data_*.md"
+    cardinality: "1:N"
+    targets: ["Dataset", "DatasetSnapshot"]
+    expand_array: "snapshots[]"
+    edges: ["has_snapshot", "generated_by (from meta.derived_from)"]
+    body_attachment: "Dataset"
+
+  - md_pattern: "tool_*.md"
+    cardinality: "1:1"
+    targets: ["Tool"]
+    edges: ["supersedes", "promoted_from (from meta.derived_from)"]
+    body_attachment: "Tool"
+
+  - md_pattern: "flow_*.md"
+    cardinality: "1:1"
+    targets: ["FlowRule"]
+    edges: ["constrained_by", "distilled_from (from meta.derived_from)"]
+    body_attachment: "FlowRule"
+
+  - md_pattern: "rubric_*.md"
+    cardinality: "1:1"
+    targets: ["Rubric"]
+    edges: ["supersedes"]
+    body_attachment: "Rubric"
+
+  - md_pattern: "kb_*.md"
+    cardinality: "1:1"
+    targets: ["Knowledge"]
+    edges: ["applies_to", "supersedes", "derived_from (from meta.derived_from)"]
+    body_attachment: "Knowledge"
+
+  - md_pattern: "project.md"
+    cardinality: "1:1"
+    targets: ["Project"]
+    edges: ["owned_by"]
+    body_attachment: "Project"
+
+  - md_pattern: "node_*.md"
+    cardinality: "1:1"
+    targets: ["ExplorationNode"]
+    edges: ["belongs_to", "flows_from", "replaces", "active_run"]
+    body_attachment: "ExplorationNode"
+
+  - md_pattern: "run_*.md"
+    cardinality: "1:1 (+implicit ExplorationNode)"
+    implicit_node_rule: "If explore.node_id does not exist in graph, auto-create ExplorationNode(state='active') and derive flows_from from upstream Runs' node_ids."
+    targets: ["ExecutionRun"]
+    edges: ["belongs_to", "belongs_to_node", "based_on", "retry_of", "uses_tool", "validated_by", "executed_by", "approved_by"]
+    body_attachment: "ExecutionRun"
+
+  - md_pattern: "choice_*.md"
+    cardinality: "1:1"
+    targets: ["Decision"]
+    edges: ["belongs_to", "evaluated_by", "adopts", "rejects", "executed_by", "approved_by"]
+    side_effect: "Update target_node.active_run and candidates' outcome"
+    body_attachment: "Decision"
+
+  - md_pattern: "trace_*.md"
+    cardinality: "1:1"
+    targets: ["AgentTrace"]
+    edges: ["belongs_to", "executed_by", "approved_by", "consults", "invokes", "produces"]
+    body_attachment: "AgentTrace"
+
+  - md_pattern: "ops/*.json"
+    cardinality: "1:1"
+    targets: ["EvolutionEvent"]
+    edges: ["belongs_to", "executed_by"]
+    body_attachment: null

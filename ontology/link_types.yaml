@@ -1,0 +1,207 @@
+# Standardized 4 Groups (18 LinkTypes) for ontology-md-spec v1.0.0
+schema_version: "1.0.0"
+
+link_types:
+  # ==================== Group A: Static Internal ====================
+  - id: "has_member"
+    group: "static_internal"
+    source: "Team"
+    target: "User"
+    cardinality: "1:N"
+    description: "团队包含成员"
+
+  - id: "has_snapshot"
+    group: "static_internal"
+    source: "Dataset"
+    target: "DatasetSnapshot"
+    cardinality: "1:N"
+    description: "数据集展开为多个不可变版本快照（1->N 映射核心边）"
+
+  - id: "constrained_by"
+    group: "static_internal"
+    source: "Tool"
+    target: "FlowRule"
+    cardinality: "M:N"
+    description: "工具受局部上下游契约与守卫规则约束"
+
+  - id: "applies_to"
+    group: "static_internal"
+    source: "Knowledge"
+    target: ["Tool", "Dataset"]
+    cardinality: "M:N"
+    description: "规则或排错知识适用的工具或数据集类别"
+
+  - id: "supersedes"
+    group: "static_internal"
+    source: ["Agent", "Tool", "FlowRule", "Rubric", "Knowledge"]
+    target: ["Agent", "Tool", "FlowRule", "Rubric", "Knowledge"]
+    cardinality: "M:1"
+    description: "同类型静态资产的版本迭代替代链（旧版保留不删）"
+
+  # ==================== Group B: Static -> Dynamic (Enablement & Constraints) ====================
+  - id: "based_on"
+    group: "cross_and_dynamic_lineage"
+    source: "ExecutionRun"
+    target: "interface:Artifact"
+    cardinality: "M:N"
+    acyclic: true
+    constraints:
+      - "target.tier != 'purged' when creating new ExecutionRun"
+      - "must form strict DAG across ExecutionRun instances"
+    description: "统一血缘边：起点直连静态 DatasetSnapshot，过程直连上游精确 ExecutionRun，支持多父合并"
+
+  - id: "uses_tool"
+    group: "static_to_dynamic"
+    source: "ExecutionRun"
+    target: "Tool"
+    cardinality: "M:1"
+    optional: true
+    description: "运行绑定的精确版本静态工具（非计算探索可省略）"
+
+  - id: "validated_by"
+    group: "static_to_dynamic"
+    source: "ExecutionRun"
+    target: "FlowRule"
+    cardinality: "M:N"
+    description: "运行通过的静态串联契约与参数守卫记录"
+
+  - id: "evaluated_by"
+    group: "static_to_dynamic"
+    source: ["Decision", "ExecutionRun"]
+    target: "Rubric"
+    cardinality: "M:N"
+    constraints:
+      - "target.readonly == true"
+    description: "对比拍板或运行评估所依据的只读评判标尺"
+
+  - id: "consults"
+    group: "static_to_dynamic"
+    source: ["ExecutionRun", "AgentTrace"]
+    target: ["Knowledge", "Rubric"]
+    cardinality: "M:N"
+    description: "探索或智能体交互过程中检索参考的静态知识或标尺"
+
+  - id: "invokes"
+    group: "static_to_dynamic"
+    source: "AgentTrace"
+    target: "Tool"
+    cardinality: "M:N"
+    description: "智能体在交互轨迹中实际调用的静态工具"
+
+  - id: "executed_by"
+    group: "static_to_dynamic"
+    source: ["ExplorationNode", "ExecutionRun", "Decision", "AgentTrace", "EvolutionEvent"]
+    target: "interface:Actor"
+    cardinality: "M:N"
+    description: "实际执行主体（人类或指定版本智能体）"
+
+  - id: "approved_by"
+    group: "static_to_dynamic"
+    source: ["ExplorationNode", "ExecutionRun", "Decision", "AgentTrace", "Knowledge", "EvolutionEvent"]
+    target: "User"
+    cardinality: "M:N"
+    description: "人类审批与拍板责任人（限定具备相应审批范围的 User）"
+
+  # ==================== Group C: Dynamic Dual-Layer Internal ====================
+  - id: "belongs_to"
+    group: "dynamic_internal"
+    source: ["ExplorationNode", "ExecutionRun", "Decision", "AgentTrace", "EvolutionEvent"]
+    target: "Project"
+    cardinality: "N:1"
+    description: "动态探索所有对象归属于具体项目锚点与权限隔离域"
+
+  - id: "flows_from"
+    group: "dynamic_outer_topology"
+    source: "ExplorationNode"
+    target: "ExplorationNode"
+    cardinality: "M:N"
+    edge_properties: ["edge_state: active|rewired"]
+    description: "外层宏观拓扑逻辑流向（支持插入与改接连线时保留 rewired 历史）"
+
+  - id: "replaces"
+    group: "dynamic_outer_topology"
+    source: "ExplorationNode"
+    target: "ExplorationNode"
+    cardinality: "M:N"
+    description: "外层节点替换关系（被替换旧节点置为 superseded；拆分/合并可设 subtype: splits_from|merges_from）"
+
+  - id: "belongs_to_node"
+    group: "dynamic_dual_bridge"
+    source: "ExecutionRun"
+    target: "ExplorationNode"
+    cardinality: "N:1"
+    description: "内层单次运行归属于外层逻辑探索节点"
+
+  - id: "active_run"
+    group: "dynamic_dual_bridge"
+    source: "ExplorationNode"
+    target: "ExecutionRun"
+    cardinality: "1:1"
+    constraints:
+      - "target.belongs_to_node == source.id"
+      - "target.outcome != 'removed'"
+    description: "外层节点当前主选生效的运行指针（可指向非最新旧版）"
+
+  - id: "retry_of"
+    group: "dynamic_inner"
+    source: "ExecutionRun"
+    target: "ExecutionRun"
+    cardinality: "M:1"
+    constraints:
+      - "source.project_id == target.project_id"
+      - "source.node_id == target.node_id"
+    description: "同一节点内部多次改参试错的迭代演化链"
+
+  - id: "adopts"
+    group: "dynamic_inner"
+    source: "Decision"
+    target: "ExecutionRun"
+    cardinality: "M:N"
+    description: "决策采纳的运行（与 rejects 互斥）"
+
+  - id: "rejects"
+    group: "dynamic_inner"
+    source: "Decision"
+    target: "ExecutionRun"
+    cardinality: "M:N"
+    description: "决策未采纳的淘汰运行（保留现场供复盘与反例沉淀）"
+
+  - id: "produces"
+    group: "dynamic_inner"
+    source: "AgentTrace"
+    target: ["ExplorationNode", "ExecutionRun", "Decision", "EvolutionEvent"]
+    cardinality: "1:N"
+    description: "智能体交互轨迹直接产出的节点规划、运行、决策或拓扑演化事件"
+
+  # ==================== Group D: Dynamic -> Static (Closed-Loop Promotion) ====================
+  - id: "generated_by"
+    group: "dynamic_to_static"
+    source: "DatasetSnapshot"
+    target: "ExecutionRun"
+    cardinality: "1:1"
+    md_source_field: "meta.derived_from"
+    description: "探索产物晋升为新静态数据快照，供下一个新项目直接 based_on"
+
+  - id: "promoted_from"
+    group: "dynamic_to_static"
+    source: "Tool"
+    target: "ExecutionRun"
+    cardinality: "1:N"
+    md_source_field: "meta.derived_from"
+    description: "探索训练出的新模型或脚本晋升为静态工具"
+
+  - id: "distilled_from"
+    group: "dynamic_to_static"
+    source: "FlowRule"
+    target: "Project"
+    cardinality: "1:N"
+    md_source_field: "meta.derived_from"
+    description: "成熟项目主干提炼为跨项目可复用串联规则"
+
+  - id: "derived_from"
+    group: "dynamic_to_static"
+    source: "Knowledge"
+    target: "interface:Evidence"
+    cardinality: "M:N"
+    md_source_field: "meta.derived_from"
+    description: "正反例运行、决策与纠偏轨迹沉淀为静态经验/排错知识（跨组发布须脱敏）"

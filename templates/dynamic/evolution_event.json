@@ -1,0 +1,11 @@
+{
+  "id": "evt:<project_id>/<event_id>",
+  "ts": "2026-12-22T14:21:00+08:00",
+  "project_id": "proj:<project_id>",
+  "op": "run_adopt",
+  "target": "run:<project_id>/<run_id>",
+  "target_node": "node:<project_id>/<node_id>",
+  "by": "user:<member_id>",
+  "via_trace": "trace:<project_id>/<trace_id>",
+  "detail": "记录本次图拓扑演化（node_add/node_insert/node_remove/node_replace/node_split/node_merge/edge_rewire）或运行治理（run_add/run_adopt/choice_record/handoff/file_purge/asset_promote）摘要"
+}
